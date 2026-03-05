@@ -260,12 +260,12 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db)):
         if product:
             product_name = product.name
 
-    context_docs = rag.query_rag(request.message, product_name=product_name, n_results=5)
-    context = "\n\n---\n\n".join(context_docs) if context_docs else ""
+    context_docs = rag.query_rag(request.message, product_name=product_name, n_results=8)
 
     system = BRUCE_SYSTEM_PROMPT
-    if context:
-        system += f"\n\n# Base de Conhecimento Relevante\n{context}"
+    if context_docs:
+        context_parts = [f"<documento_{i}>\n{doc}\n</documento_{i}>" for i, doc in enumerate(context_docs, 1)]
+        system += "\n\n<base_de_conhecimento>\n" + "\n\n".join(context_parts) + "\n</base_de_conhecimento>"
 
     messages = []
     for msg in request.history[-10:]:
@@ -275,7 +275,7 @@ async def chat(request: ChatRequest, db: Session = Depends(get_db)):
     client = anthropic.Anthropic(api_key=api_key)
     response = client.messages.create(
         model="claude-sonnet-4-6",
-        max_tokens=2048,
+        max_tokens=4096,
         system=system,
         messages=messages,
     )
